@@ -1,0 +1,9 @@
+# Lets Render set the game up in one step (New > Blueprint).
+services:
+  - type: web
+    name: caption-the-archive
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
