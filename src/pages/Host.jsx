@@ -8,6 +8,7 @@ import Character, { MysterySack } from '../components/Character';
 import HostToolbar from '../components/HostToolbar';
 import Logo from '../components/Logo';
 import Snowscape from '../components/Snowscape';
+import DiceRoll from '../components/DiceRoll';
 
 // screen, sky color, how far the snowy hills drop out of the way
 const SCREENS = {
@@ -17,6 +18,7 @@ const SCREENS = {
   VOTING: [Matchup, 'split', '40%'],
   MATCHUP_REVEAL: [Matchup, 'split', '40%'],
   LEADERBOARD: [Leaderboard, 'ink', '75%'],
+  FINAL_ROLL: [DiceRoll, 'ink', '75%'],
   FINAL_PICK: [FinalPick, 'ink', '10%'],
   FINAL_WRITING: [FinalWriting, 'maroon', '18%'],
   FINAL_VOTING: [FinalVoting, 'forest', '75%'],
@@ -345,7 +347,7 @@ function Leaderboard({ state }) {
         <h1 className="shout text-4xl">{state.roundOver ? `After round ${state.round}` : 'Top 5 so far'}</h1>
         {state.roundOver && (
           <p className="cut px-6 pb-2 pt-4 text-xl font-bold text-ink [--depth:0px]">
-            {state.round === 1 ? 'Next: everyone sends a new photo' : 'Next: last place picks the final photo'}
+            {state.round === 1 ? 'Next: everyone sends a new photo' : 'Next: the dice pick who chooses the final photo'}
           </p>
         )}
       </div>
@@ -375,11 +377,11 @@ function FinalPick({ state }) {
   const { picker } = state;
   return (
     <div className="mx-auto flex h-full max-w-[calc(var(--u)*92)] items-center justify-center gap-14">
-      <Character index={picker.character} mood="sad" className="w-100 shrink-0 animate-drop" />
+      <Character index={picker.character} mood="happy" className="w-100 shrink-0 animate-drop" />
       <div className="min-w-0">
         <p className="shout text-3xl">Final round</p>
-        <h1 className="shout mt-3 text-[calc(var(--u)*6)]">{picker.name} is in last place</h1>
-        <p className="mt-5 text-2xl font-bold leading-tight">So they pick the photo, and everyone captions it. Then you each get 5 votes to hand out.</p>
+        <h1 className="shout mt-3 text-[calc(var(--u)*6)]">{picker.name} is picking the photo</h1>
+        <p className="mt-5 text-2xl font-bold leading-tight">The dice chose them. Everyone captions it, then you each get 5 votes to hand out.</p>
         <Timer deadline={state.deadline} light urgent={false} className="mt-7 w-fit -rotate-2 text-5xl" />
       </div>
     </div>

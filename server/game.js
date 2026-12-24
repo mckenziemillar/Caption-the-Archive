@@ -14,6 +14,7 @@ export const DURATIONS = {
   MATCHUP_REVEAL: 8_000,
   LEADERBOARD: 10_000,
   UPLOAD: 180_000,
+  FINAL_ROLL: 7_000,
   FINAL_PICK: 180_000,
   FINAL_WRITING: 90_000,
   FINAL_VOTING: 90_000,
@@ -21,7 +22,7 @@ export const DURATIONS = {
 };
 
 // Rounds 1 and 2:  LOBBY or UPLOAD > WRITING > (VOTING > MATCHUP_REVEAL)... > LEADERBOARD
-// Round 3:         FINAL_PICK > FINAL_WRITING > FINAL_VOTING > FINAL_REVEAL > GAME_OVER
+// Round 3:         FINAL_ROLL (dice pick someone) > FINAL_PICK > FINAL_WRITING > FINAL_VOTING > FINAL_REVEAL > GAME_OVER
 
 // An error whose message is safe to show to the player.
 export class GameError extends Error {}
@@ -30,7 +31,7 @@ export class Game {
   constructor(roomCode, { onChange = () => {}, durations = DURATIONS } = {}) {
     this.roomCode = roomCode;
     this.onChange = onChange;
-    this.durations = durations;
+    this.durations = { ...DURATIONS, ...durations };
     this.players = new Map();
     this.nextSeat = 1;
     this.reset();
@@ -121,7 +122,7 @@ export class Game {
 
     if (this.isWriting() && this.everyoneFinishedWriting()) this.next();
     else if (this.phase === 'UPLOAD' && this.everyoneSentAPhoto()) this.next();
-    else if (this.phase === 'FINAL_PICK' && this.pickerId === player.id) this.startFinalPick();
+    else if ((this.phase === 'FINAL_ROLL' || this.phase === 'FINAL_PICK') && this.pickerId === player.id) this.rollForPicker();
     else if (this.phase === 'VOTING' && onScreen.ownerId === player.id) {
       onScreen.removed = true;
       this.nextMatchup();
@@ -215,6 +216,8 @@ export class Game {
         return this.round === 1 ? this.startUpload() : this.startFinalPick();
       case 'UPLOAD':
         return this.startRound();
+      case 'FINAL_ROLL':
+        return this.setPhase('FINAL_PICK');
       case 'FINAL_PICK':
         return this.startFinalWriting();
       case 'FINAL_WRITING':
@@ -284,13 +287,17 @@ export class Game {
       p.lastPhoto = p.photo ?? p.lastPhoto;
       p.photo = null;
     }
+    this.rollForPicker();
+  }
+
+  // Anyone still here can be picked. The TV shows the dice landing on them.
+  rollForPicker() {
     const players = [...this.players.values()];
     const here = players.filter((p) => p.connected);
     const pool = here.length > 0 ? here : players;
     if (pool.length === 0) return this.setPhase('GAME_OVER');
-    const lowest = Math.min(...pool.map((p) => p.score));
-    this.pickerId = shuffle(pool.filter((p) => p.score === lowest))[0].id;
-    this.setPhase('FINAL_PICK');
+    this.pickerId = shuffle(pool)[0].id;
+    this.setPhase('FINAL_ROLL');
   }
 
   mustBePicker(id) {
@@ -648,7 +655,7 @@ export class Game {
       rank: standing.rank,
       playerCount: this.players.size,
       prompt: null,
-      isPicker: this.round === 3 && id === this.pickerId,
+      isPicker: this.round === 3 && this.phase !== 'FINAL_ROLL' && id === this.pickerId,
       hasAssignment: this.assignmentsFor(id).length > 0,
     };
 
@@ -663,6 +670,8 @@ export class Game {
         };
       }
     }
+
+    if (this.phase === 'FINAL_ROLL') view.picker = null; // phones wait for the dice
 
     if (view.final) {
       const final = this.matchups[0];

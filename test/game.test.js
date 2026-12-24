@@ -437,21 +437,45 @@ function toFinalVote(count = 5) {
   return { ...setup, final, captionOf };
 }
 
-test('the player in last place picks the final photo', () => {
-  const { game, players } = started(5);
-  players.forEach((p, i) => { p.score = i === 3 ? 0 : 500; });
-  toPhase(game, 'FINAL_PICK');
-  assert.equal(game.hostView().round, 3);
-  assert.equal(game.hostView().picker.name, 'Player 3');
-  assert.deepEqual(players.filter((p) => game.playerView(p.id).isPicker), [players[3]]);
+test('the dice pick a random player to choose the final photo, whatever the scores', () => {
+  const picked = new Set();
+  for (let run = 0; run < 60; run++) {
+    const { game, players } = started(5);
+    players.forEach((p, i) => { p.score = i * 1000; });
+    toPhase(game, 'FINAL_ROLL');
+    picked.add(game.hostView().picker.name);
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  }
+  assert.ok(picked.size >= 3, `only ever picked ${[...picked]}`);
+  assert.ok(picked.has('Player 4'), 'the leader can be picked too');
 });
 
-test('someone who left is not asked to pick if anyone else can', () => {
+test('the dice roll for 7 seconds, and phones only find out at the end', () => {
   const { game, players } = started(5);
-  players.forEach((p, i) => { p.score = i * 100; });
-  game.setConnected(players[0].id, false);
-  toPhase(game, 'FINAL_PICK');
-  assert.equal(game.hostView().picker.name, 'Player 1');
+  toPhase(game, 'FINAL_ROLL');
+  assert.equal(game.hostView().round, 3);
+  const { picker } = game.hostView();
+  assert.ok(picker.name);
+  for (const p of players) {
+    assert.equal(game.playerView(p.id).isPicker, false);
+    assert.equal(game.playerView(p.id).picker, null);
+  }
+  assert.throws(() => game.setPhoto(players[0].id, '/x'), /started/);
+  mock.timers.tick(6_999);
+  assert.equal(game.phase, 'FINAL_ROLL');
+  mock.timers.tick(1);
+  assert.equal(game.phase, 'FINAL_PICK');
+  const chosen = players.filter((p) => game.playerView(p.id).isPicker);
+  assert.deepEqual(chosen.map((p) => p.name), [picker.name]);
+  assert.equal(game.playerView(players[0].id).picker.name, picker.name);
+});
+
+test('someone who left is not picked if anyone else can be', () => {
+  const { game, players } = started(5);
+  players.slice(0, 4).forEach((p) => game.setConnected(p.id, false));
+  toPhase(game, 'FINAL_ROLL');
+  assert.equal(game.hostView().picker.name, 'Player 4');
 });
 
 test('only the picker can send and confirm the final photo', () => {
@@ -475,10 +499,19 @@ test('if the picker never picks, an earlier photo is used', () => {
   assert.match(game.matchups[0].photo, /^\/photos\//);
 });
 
+test('kicking the picker during the roll rolls again', () => {
+  const { game } = started(5);
+  toPhase(game, 'FINAL_ROLL');
+  const first = game.hostView().picker;
+  game.kick(first.seat);
+  assert.equal(game.phase, 'FINAL_ROLL');
+  assert.notEqual(game.hostView().picker.seat, first.seat);
+});
+
 test('kicking the picker hands the job to someone else', () => {
   const { game, picker } = toPick();
   game.kick(picker.seat);
-  assert.equal(game.phase, 'FINAL_PICK');
+  assert.equal(game.phase, 'FINAL_ROLL', 'the dice roll again');
   assert.notEqual(game.hostView().picker.seat, picker.seat);
 });
 
@@ -569,7 +602,7 @@ test('the final photo leads the gallery, followed by both rounds', () => {
 });
 
 test('the game survives being kicked down to nobody in any phase', () => {
-  for (const phase of ['WRITING', 'VOTING', 'LEADERBOARD', 'UPLOAD', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING', 'FINAL_REVEAL']) {
+  for (const phase of ['WRITING', 'VOTING', 'LEADERBOARD', 'UPLOAD', 'FINAL_ROLL', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING', 'FINAL_REVEAL']) {
     const { game, players } = started(4);
     for (let i = 0; game.phase !== phase && i < 100; i++) {
       if (game.phase === 'WRITING' || game.phase === 'FINAL_WRITING') writeAll(game, players);

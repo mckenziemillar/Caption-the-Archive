@@ -4,7 +4,7 @@ A Christmas party game for one shared screen and up to 20 phones. Three rounds o
 
 1. **Round 1:** everyone uploads a photo, two people caption each one, and the room votes.
 2. **Round 2:** same again with new photos.
-3. **Final round:** last place picks one photo, everyone captions it, and each player has 5 votes to spread out or stack.
+3. **Final round:** the dice pick a random player to choose one photo, everyone captions it, and each player has 5 votes to spread out or stack.
 
 React + Tailwind on the front, Node + Express + Socket.io on the back. Needs Node 22 or newer.
 
@@ -69,7 +69,7 @@ Clients never change game state. They send an action, the server checks it, then
 - **Unanimous bonus:** every vote cast went to one caption, even if some people didn't vote.
 - **Leaderboard:** every 5 matchups (or once at halfway if there are fewer than 10), and at the end of rounds 1 and 2.
 - **Round 2 photos:** the round starts when everyone has sent one, or after 3 minutes. If fewer than 4 arrive, round 1 photos fill the gap.
-- **Last place:** ties are broken at random, and players who have left are skipped. The picker gets 3 minutes, then an earlier photo is used.
+- **Final photo picker:** chosen at random by a dice roll on the TV, skipping anyone who has left. If they're kicked, the dice roll again. The picker gets 3 minutes, then an earlier photo is used.
 - **Final votes:** 100 points each, never for your own caption. Votes placed but not sent still count when time runs out.
 - **Photo credit:** who sent a photo stays secret until the votes are in, then it's shown with the results and in the end-of-game gallery.
 - **Kicked mid-game:** their photo and captions are removed from the matchups still to come.

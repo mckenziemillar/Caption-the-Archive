@@ -18,8 +18,8 @@ const WORDS = {
     wait: "Round 2 starts when everyone's photo is in.",
   },
   FINAL_PICK: {
-    ask: 'Last place picks',
-    why: "That's you. Everyone will caption this one, so make it count.",
+    ask: 'The dice picked you',
+    why: 'Choose the photo everyone will caption, so make it count.',
     done: 'This one?',
     wait: "Everyone gets this photo, and 5 votes each.",
   },

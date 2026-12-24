@@ -11,7 +11,7 @@ before(async () => {
   server = createGameServer({
     durations: {
       WRITING: 4000, VOTING: 1500, MATCHUP_REVEAL: 60, LEADERBOARD: 60,
-      UPLOAD: 4000, FINAL_PICK: 3000, FINAL_WRITING: 3000, FINAL_VOTING: 3000, FINAL_REVEAL: 60,
+      UPLOAD: 4000, FINAL_ROLL: 60, FINAL_PICK: 3000, FINAL_WRITING: 3000, FINAL_VOTING: 3000, FINAL_REVEAL: 60,
     },
   });
   await new Promise((done) => server.http.listen(0, done));

@@ -51,6 +51,7 @@ const SKY = {
   LOBBY: 'forest',
   UPLOAD: 'forest',
   WRITING: 'maroon',
+  FINAL_ROLL: 'ink',
   FINAL_PICK: 'ink',
   FINAL_WRITING: 'maroon',
   FINAL_VOTING: 'forest',
@@ -92,9 +93,12 @@ function Controller({ session, onEnded }) {
 function Phase({ state, send, session }) {
   const { phase, prompt, matchup, picker, character } = state;
   if (phase === 'LOBBY' || phase === 'UPLOAD') return <PhotoUpload state={state} session={session} />;
+  if (phase === 'FINAL_ROLL') {
+    return <Message character={character} mood="busy" title="Rolling the dice…">Watch the TV to see who picks the final photo.</Message>;
+  }
   if (phase === 'FINAL_PICK') {
     if (state.isPicker) return <PhotoUpload state={state} session={session} onConfirm={() => send('final:photo')} />;
-    return <Message character={picker.character} mood="busy" title="Final round">{picker.name} is in last place, so they're picking the photo. Everyone captions it.</Message>;
+    return <Message character={picker.character} mood="busy" title="Final round">The dice picked {picker.name}, so they're choosing the photo. Everyone captions it.</Message>;
   }
   if (phase === 'FINAL_VOTING') return <FinalVote key={state.final.captions.length} final={state.final} send={send} character={character} />;
   if (phase === 'FINAL_REVEAL') return <FinalResult final={state.final} character={character} />;
