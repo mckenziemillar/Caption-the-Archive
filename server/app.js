@@ -168,7 +168,8 @@ export function createGameServer({ durations } = {}) {
       on('caption:submit', (m) => game.submitCaption(playerId, m.matchupId, m.text));
       on('vote', (m) => game.vote(playerId, m.matchupId, m.choice));
       on('final:photo', () => game.confirmFinalPhoto(playerId));
-      on('final:vote', (m) => game.castFinalVotes(playerId, m.matchupId, m.votes, m.send));
+      on('final:vote', (m) => game.castVotes(playerId, m.matchupId, m.votes, m.send));
+      on('photo:vote', (m) => game.castVotes(playerId, m.matchupId, m.votes, m.send));
     }
 
     onHost('host:start', () => game.start());

@@ -36,7 +36,7 @@ export default function JoinForm({ roomCode = '', notice, onJoined }) {
       />
       <Field label="Your name" id="name" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
       <ErrorText>{error}</ErrorText>
-      <Button type="submit" tone="maroon" className="w-full" disabled={busy || code.length !== 4 || !name.trim()}>
+      <Button type="submit" tone="ocean" className="w-full" disabled={busy || code.length !== 4 || !name.trim()}>
         {busy ? 'Joining…' : 'Join game'}
       </Button>
     </form>

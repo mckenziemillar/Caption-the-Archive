@@ -6,7 +6,7 @@ import { Button, ErrorText } from '../components/ui';
 import Character from '../components/Character';
 import JoinForm from '../components/JoinForm';
 import Logo from '../components/Logo';
-import Snowscape from '../components/Snowscape';
+import Backdrop from '../components/Backdrop';
 
 const LINEUP = [13, 0, 15, 2, 19, 6, 4];
 
@@ -31,7 +31,7 @@ export default function Landing() {
 
   return (
     <div className="scene min-h-dvh">
-      <Snowscape className="!fixed" />
+      <Backdrop className="!fixed" />
       <main className="mx-auto grid min-h-dvh max-w-7xl content-center items-center gap-8 px-5 py-8 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
         <div className="mx-auto w-full max-w-sm lg:max-w-none">
           <h1><Logo className="w-full" /></h1>
@@ -53,7 +53,7 @@ export default function Landing() {
           )}
           <JoinForm />
           <div className="space-y-3 text-center">
-            <p className="drop-shadow-[0_2px_0_#0a0a0a]">Got the big screen?</p>
+            <p className="drop-shadow-[0_2px_0_#0b1626]">Got the big screen?</p>
             <Button className="w-full" tone="green" onClick={host} disabled={busy}>
               {busy ? 'Opening a room…' : 'Host a game'}
             </Button>

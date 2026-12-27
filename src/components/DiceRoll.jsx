@@ -56,7 +56,9 @@ function useElapsed(state) {
 }
 
 export default function DiceRoll({ state }) {
-  const players = [...state.players].sort((a, b) => a.seat - b.seat);
+  // Only the players who tied for the best photo are in the running.
+  const players = [...(state.rollPool ?? state.players)].sort((a, b) => a.seat - b.seat);
+  const tie = players.length < state.players.length;
   const target = players.findIndex((p) => p.seat === state.picker.seat);
   const schedule = useSchedule(players.length, target);
   const [elapsed, offset] = useElapsed(state);
@@ -69,7 +71,7 @@ export default function DiceRoll({ state }) {
       <div className="text-center">
         <p className="shout text-2xl">Final round</p>
         <h1 className="shout mt-1 text-4xl" aria-live="polite">
-          {done ? `${state.picker.name} picks the photo` : 'Who picks the final photo?'}
+          {done ? `${state.picker.name} picks the photo` : tie ? "It's a tie! The dice decide who picks" : 'Who picks the final photo?'}
         </h1>
       </div>
 
@@ -96,7 +98,7 @@ export default function DiceRoll({ state }) {
               key={p.seat}
               className={`cut w-[calc(var(--u)*8.2)] px-1 pb-1 pt-2 text-center transition-[opacity,transform] duration-100 [--depth:0px] ${
                 on
-                  ? `scale-115 text-ink ${done ? '[--fill:var(--color-wine)] text-white' : ''}`
+                  ? `scale-115 text-ink ${done ? '[--fill:var(--color-azure)] text-white' : ''}`
                   : `opacity-45 [--fill:transparent] [--shade:transparent] ${done ? 'opacity-25' : ''}`
               }`}
             >

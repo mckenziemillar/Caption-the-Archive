@@ -14,6 +14,8 @@ export const DURATIONS = {
   MATCHUP_REVEAL: 8_000,
   LEADERBOARD: 10_000,
   UPLOAD: 180_000,
+  PHOTO_VOTING: 90_000,
+  PHOTO_REVEAL: 10_000,
   FINAL_ROLL: 7_000,
   FINAL_PICK: 180_000,
   FINAL_WRITING: 90_000,
@@ -22,7 +24,8 @@ export const DURATIONS = {
 };
 
 // Rounds 1 and 2:  LOBBY or UPLOAD > WRITING > (VOTING > MATCHUP_REVEAL)... > LEADERBOARD
-// Round 3:         FINAL_ROLL (dice pick someone) > FINAL_PICK > FINAL_WRITING > FINAL_VOTING > FINAL_REVEAL > GAME_OVER
+// Photo vote:      PHOTO_VOTING > PHOTO_REVEAL (the winner's sender picks the round 3 photo)
+// Round 3:         FINAL_ROLL (only on a tie) > FINAL_PICK > FINAL_WRITING > FINAL_VOTING > FINAL_REVEAL > GAME_OVER
 
 // An error whose message is safe to show to the player.
 export class GameError extends Error {}
@@ -48,6 +51,9 @@ export class Game {
     this.current = -1;
     this.played = 0;
     this.pickerId = null;
+    this.pickedBy = null;
+    this.rollPool = [];
+    this.photoVote = null;
     for (const p of this.players.values()) {
       p.photo = null;
       p.lastPhoto = null;
@@ -119,10 +125,13 @@ export class Game {
       for (const c of m.captions) if (c.playerId === player.id) c.text = null;
     }
     if (this.phase === 'FINAL_WRITING' || this.phase === 'FINAL_VOTING') this.removeFromFinal(player.id);
+    if (this.phase === 'PHOTO_VOTING') this.photoVote.photos = this.dropVotesFor(this.photoBox(), player.id);
 
     if (this.isWriting() && this.everyoneFinishedWriting()) this.next();
     else if (this.phase === 'UPLOAD' && this.everyoneSentAPhoto()) this.next();
-    else if ((this.phase === 'FINAL_ROLL' || this.phase === 'FINAL_PICK') && this.pickerId === player.id) this.rollForPicker();
+    else if ((this.phase === 'FINAL_ROLL' || this.phase === 'FINAL_PICK') && this.pickerId === player.id) {
+      this.rollForPicker(this.rollPool.filter((id) => id !== player.id));
+    }
     else if (this.phase === 'VOTING' && onScreen.ownerId === player.id) {
       onScreen.removed = true;
       this.nextMatchup();
@@ -171,7 +180,7 @@ export class Game {
       p.photo = p.lastPhoto;
     }
     const owners = this.photoOwners();
-    if (owners.length < MIN_PHOTOS) return this.startFinalPick(); // too many people left
+    if (owners.length < MIN_PHOTOS) return this.startPhotoVote(); // too many people left
     this.current = -1;
     this.played = 0;
 
@@ -213,7 +222,11 @@ export class Game {
         return this.leaderboardIsDue() ? this.setPhase('LEADERBOARD') : this.nextMatchup();
       case 'LEADERBOARD':
         if (!this.roundOver) return this.nextMatchup();
-        return this.round === 1 ? this.startUpload() : this.startFinalPick();
+        return this.round === 1 ? this.startUpload() : this.startPhotoVote();
+      case 'PHOTO_VOTING':
+        return this.revealPhotos();
+      case 'PHOTO_REVEAL':
+        return this.pickWinner();
       case 'UPLOAD':
         return this.startRound();
       case 'FINAL_ROLL':
@@ -278,25 +291,60 @@ export class Game {
     return this.phase.startsWith('FINAL_');
   }
 
-  startFinalPick() {
+  // ---- favorite photo vote: 5 votes each, the winner's sender picks the round 3 photo ----
+
+  startPhotoVote() {
     this.round = 3;
     this.roundOver = false;
     this.matchups = [];
     this.current = -1;
+    this.pickerId = null;
     for (const p of this.players.values()) {
       p.lastPhoto = p.photo ?? p.lastPhoto;
       p.photo = null;
     }
-    this.rollForPicker();
+    // Every photo played so far, once each. Round 2 can reuse round 1 photos.
+    const photos = [];
+    for (const m of this.history) {
+      if (photos.some((x) => x.photo === m.photo) || !this.players.has(m.ownerId)) continue;
+      photos.push({ id: randomUUID(), playerId: m.ownerId, photo: m.photo, owner: m.owner, votes: 0, points: 0 });
+    }
+    shuffle(photos).forEach((x, i) => { x.number = i + 1; });
+    photos.sort((a, b) => a.number - b.number);
+    this.photoVote = { id: randomUUID(), photos, ballots: new Map(), winners: [] };
+    if (photos.length < 2 || this.voters(this.photoBox()).length === 0) return this.rollForPicker();
+    this.setPhase('PHOTO_VOTING');
   }
 
-  // Anyone still here can be picked. The TV shows the dice landing on them.
-  rollForPicker() {
+  revealPhotos() {
+    const { photos } = this.photoVote;
+    this.tally(this.photoBox());
+    photos.sort((a, b) => b.votes - a.votes);
+    const top = photos[0]?.votes;
+    const owners = photos.filter((x) => x.votes === top).map((x) => x.playerId);
+    this.photoVote.winners = [...new Set(owners)];
+    this.setPhase('PHOTO_REVEAL');
+  }
+
+  pickWinner() {
+    const winners = this.photoVote.winners.filter((id) => this.players.has(id));
+    if (winners.length !== 1) return this.rollForPicker(winners);
+    this.pickerId = winners[0];
+    this.pickedBy = 'vote';
+    this.rollPool = winners;
+    this.setPhase('FINAL_PICK');
+  }
+
+  // Only used for ties. Picks from `pool` (player ids), or from everyone if it's empty.
+  rollForPicker(pool = []) {
     const players = [...this.players.values()];
-    const here = players.filter((p) => p.connected);
-    const pool = here.length > 0 ? here : players;
-    if (pool.length === 0) return this.setPhase('GAME_OVER');
-    this.pickerId = shuffle(pool)[0].id;
+    const candidates = pool.length > 0 ? players.filter((p) => pool.includes(p.id)) : players;
+    const here = candidates.filter((p) => p.connected);
+    const choices = here.length > 0 ? here : candidates;
+    if (choices.length === 0) return this.setPhase('GAME_OVER');
+    this.rollPool = candidates.map((p) => p.id);
+    this.pickerId = shuffle(choices)[0].id;
+    this.pickedBy = 'dice';
     this.setPhase('FINAL_ROLL');
   }
 
@@ -341,67 +389,111 @@ export class Game {
     this.setPhase('FINAL_VOTING');
   }
 
+  // A vote box is a list of entries (captions or photos), each owned by a player,
+  // and everyone's ballots. The photo vote and the final caption vote both use one.
+  photoBox() {
+    const { id, photos, ballots } = this.photoVote;
+    return { id, entries: photos, ballots, what: 'photo' };
+  }
+
+  finalBox() {
+    const { id, captions, ballots } = this.matchups[0];
+    return { id, entries: captions, ballots, what: 'caption' };
+  }
+
+  openBox() {
+    if (this.phase === 'PHOTO_VOTING') return this.photoBox();
+    if (this.phase === 'FINAL_VOTING') return this.finalBox();
+    return null;
+  }
+
+  voters(box) {
+    return [...this.players.values()].filter((p) => box.entries.some((e) => e.playerId !== p.id));
+  }
+
   finalVoters() {
-    const { captions } = this.matchups[0];
-    return [...this.players.values()].filter((p) => captions.some((c) => c.playerId !== p.id));
+    return this.voters(this.finalBox());
   }
 
   // Replaces this player's votes. `send` locks them in. Anything placed but not
   // sent still counts when the timer runs out.
-  castFinalVotes(playerId, matchupId, votes, send) {
+  castVotes(playerId, boxId, votes, send) {
     this.getPlayer(playerId);
-    const final = this.matchups[0];
-    if (this.phase !== 'FINAL_VOTING' || final.id !== matchupId) throw new GameError('Voting is closed.');
-    if (final.ballots.get(playerId)?.sent) throw new GameError('You already voted.');
+    const box = this.openBox();
+    if (!box || box.id !== boxId) throw new GameError('Voting is closed.');
+    if (box.ballots.get(playerId)?.sent) throw new GameError('You already voted.');
 
     const clean = {};
     let total = 0;
-    for (const [captionId, count] of Object.entries(votes ?? {})) {
-      const caption = final.captions.find((c) => c.id === captionId);
-      if (!caption) throw new GameError('That caption is gone. Try again.');
+    for (const [entryId, count] of Object.entries(votes ?? {})) {
+      const entry = box.entries.find((e) => e.id === entryId);
+      if (!entry) throw new GameError(`That ${box.what} is gone. Try again.`);
       if (!Number.isInteger(count) || count < 0) throw new GameError("Those votes don't add up.");
       if (count === 0) continue;
-      if (caption.playerId === playerId) throw new GameError("You can't vote for your own caption.");
-      clean[captionId] = count;
+      if (entry.playerId === playerId) throw new GameError(`You can't vote for your own ${box.what}.`);
+      clean[entryId] = count;
       total += count;
     }
     if (total > FINAL_VOTES) throw new GameError(`You only have ${FINAL_VOTES} votes.`);
     if (send && total === 0) throw new GameError('Give out at least one vote.');
 
-    final.ballots.set(playerId, { votes: clean, sent: Boolean(send) });
+    box.ballots.set(playerId, { votes: clean, sent: Boolean(send) });
     if (send && !this.endVotingIfDone()) this.onChange();
   }
 
-  finalVotesSent() {
-    return [...this.matchups[0].ballots.values()].filter((b) => b.sent).length;
+  castFinalVotes(...args) {
+    this.castVotes(...args);
+  }
+
+  votesSent(box) {
+    return [...box.ballots.values()].filter((b) => b.sent).length;
+  }
+
+  // Removes a player's entries and ballot. Anyone who voted for those entries
+  // gets the votes back. Returns the entries that are left.
+  dropVotesFor(box, playerId) {
+    const gone = box.entries.filter((e) => e.playerId === playerId).map((e) => e.id);
+    box.ballots.delete(playerId);
+    for (const ballot of box.ballots.values()) {
+      if (!gone.some((id) => ballot.votes[id])) continue;
+      for (const id of gone) delete ballot.votes[id];
+      ballot.sent = false;
+    }
+    return box.entries.filter((e) => !gone.includes(e.id));
   }
 
   removeFromFinal(playerId) {
-    const final = this.matchups[0];
-    const gone = final.captions.find((c) => c.playerId === playerId);
-    final.captions = final.captions.filter((c) => c !== gone);
-    final.ballots.delete(playerId);
-    // Anyone who voted for it gets those votes back.
-    for (const ballot of final.ballots.values()) {
-      if (gone && ballot.votes[gone.id]) {
-        delete ballot.votes[gone.id];
-        ballot.sent = false;
-      }
+    this.matchups[0].captions = this.dropVotesFor(this.finalBox(), playerId);
+  }
+
+  // 100 points a vote, to whoever owns the entry.
+  tally(box) {
+    for (const e of box.entries) {
+      for (const ballot of box.ballots.values()) e.votes += ballot.votes[e.id] ?? 0;
+      e.points = e.votes * 100;
+    }
+    if (box.what === 'caption' && box.entries.length === 1) box.entries[0].points = FINAL_VOTES * 100;
+    for (const e of box.entries) {
+      const owner = this.players.get(e.playerId);
+      if (owner) owner.score += e.points;
     }
   }
 
   revealFinal() {
-    const final = this.matchups[0];
-    for (const c of final.captions) {
-      for (const ballot of final.ballots.values()) c.votes += ballot.votes[c.id] ?? 0;
-      c.points = c.votes * 100;
-    }
-    if (final.captions.length === 1) final.captions[0].points = FINAL_VOTES * 100;
-    for (const c of final.captions) {
-      const author = this.players.get(c.playerId);
-      if (author) author.score += c.points;
-    }
+    this.tally(this.finalBox());
     this.setPhase('FINAL_REVEAL');
+  }
+
+  photoVoteView() {
+    if (this.phase !== 'PHOTO_VOTING' && this.phase !== 'PHOTO_REVEAL') return null;
+    const { id, photos, winners } = this.photoVote;
+    const shown = photos.map((x) => ({ id: x.id, number: x.number, photo: x.photo }));
+    if (this.phase === 'PHOTO_VOTING') return { id, votesEach: FINAL_VOTES, photos: shown };
+    shown.forEach((view, i) => {
+      const { owner, votes, points } = photos[i];
+      Object.assign(view, { owner: owner.name, character: owner.character, votes, points });
+    });
+    return { id, votesEach: FINAL_VOTES, photos: shown, tie: winners.length > 1 };
   }
 
   finalView() {
@@ -491,11 +583,12 @@ export class Game {
   }
 
   endVotingIfDone() {
-    if (this.phase === 'FINAL_VOTING') {
-      const { ballots } = this.matchups[0];
-      const waiting = this.finalVoters().some((p) => p.connected && !ballots.get(p.id)?.sent);
-      if (waiting || this.finalVotesSent() === 0) return false;
-      this.revealFinal();
+    const box = this.openBox();
+    if (box) {
+      const waiting = this.voters(box).some((p) => p.connected && !box.ballots.get(p.id)?.sent);
+      if (waiting || this.votesSent(box) === 0) return false;
+      if (box.what === 'photo') this.revealPhotos();
+      else this.revealFinal();
       return true;
     }
     if (this.phase !== 'VOTING') return false;
@@ -600,12 +693,14 @@ export class Game {
       durationMs: this.durations[this.phase] ?? null,
       matchup: this.matchupView(),
       final: this.finalView(),
+      photoVote: this.photoVoteView(),
       picker: this.pickerView(),
+      pickedBy: this.pickerId ? this.pickedBy : null,
     };
   }
 
-  pickerView() {
-    const picker = this.players.get(this.pickerId);
+  pickerView(id = this.pickerId) {
+    const picker = this.players.get(id);
     if (this.round !== 3 || !picker) return null;
     return { seat: picker.seat, name: picker.name, character: picker.character };
   }
@@ -615,9 +710,8 @@ export class Game {
       const matchup = this.matchups[this.current];
       return { cast: matchup.votes.size, total: this.eligibleVoters(matchup).length };
     }
-    if (this.phase === 'FINAL_VOTING') {
-      return { cast: this.finalVotesSent(), total: this.finalVoters().length };
-    }
+    const box = this.openBox();
+    if (box) return { cast: this.votesSent(box), total: this.voters(box).length };
     return null;
   }
 
@@ -638,6 +732,9 @@ export class Game {
         ? { finished: this.finishedWriters().length, total: this.writers().length }
         : null,
       voting: this.votingProgress(),
+      rollPool: this.phase === 'FINAL_ROLL'
+        ? this.rollPool.filter((id) => this.players.has(id)).map((id) => this.pickerView(id))
+        : null,
       finalPhoto: this.phase === 'FINAL_WRITING' ? this.matchups[0].photo : null,
       gallery: this.gallery(),
     };
@@ -672,6 +769,14 @@ export class Game {
     }
 
     if (this.phase === 'FINAL_ROLL') view.picker = null; // phones wait for the dice
+
+    if (view.photoVote) {
+      const box = this.photoBox();
+      const ballot = box.ballots.get(id);
+      view.photoVote.mine = box.entries.filter((e) => e.playerId === id).map((e) => e.id);
+      view.photoVote.votes = ballot?.votes ?? {};
+      view.photoVote.sent = ballot?.sent ?? false;
+    }
 
     if (view.final) {
       const final = this.matchups[0];

@@ -20,7 +20,7 @@ export function Timer({ deadline, urgent = true, light = false, className = '' }
     <div
       role="timer"
       className={`cut cut-2 grid place-content-center px-[0.45em] pb-[0.12em] pt-[0.2em] font-display leading-none tabular-nums [--depth:0px] [--skew:0.14em] ${
-        white ? 'text-ink' : `text-white ${light ? '[--fill:var(--color-wine)]' : '[--fill:var(--color-ink)]'}`
+        white ? 'text-ink' : `text-white ${light ? '[--fill:var(--color-azure)]' : '[--fill:var(--color-ink)]'}`
       } ${hurry ? 'animate-tick' : ''} ${className}`}
     >
       {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
@@ -40,14 +40,14 @@ export function Print({ src, alt = 'Photo to caption', className = '', imgClass 
 export function Badge({ label, className = '' }) {
   return (
     <span className={`cut grid size-[1.7em] place-content-center font-display leading-none text-white [--depth:0.12em] ${
-      label === 'A' ? 'cut-a pt-[0.12em] [--fill:var(--color-leaf)]' : 'cut-b [--fill:var(--color-wine)]'
+      label === 'A' ? 'cut-a pt-[0.12em] [--fill:var(--color-leaf)]' : 'cut-b [--fill:var(--color-azure)]'
     } ${className}`}>
       {label}
     </span>
   );
 }
 
-// Small text that has to stay readable on top of the snow.
+// Small text that has to stay readable on top of the backdrop.
 export function Note({ className = '', children }) {
   return (
     <p className={`cut cut-2 w-fit px-[0.8em] pb-[0.25em] pt-[0.45em] text-white [--depth:0px] [--fill:var(--color-ink)] [--skew:0.2em] ${className}`}>
@@ -58,7 +58,7 @@ export function Note({ className = '', children }) {
 
 const TONES = {
   white: 'text-ink',
-  maroon: 'text-white [--fill:var(--color-wine)] [--shade:var(--color-ink)]',
+  ocean: 'text-white [--fill:var(--color-azure)] [--shade:var(--color-ink)]',
   green: 'text-white [--fill:var(--color-leaf)] [--shade:var(--color-ink)]',
   black: 'text-white [--fill:var(--color-ink)] [--shade:transparent]',
 };
@@ -80,7 +80,7 @@ export function Field({ label, id, className = '', ...props }) {
       <input
         id={id}
         autoComplete="off"
-        className={`h-15 w-full border-4 border-ink bg-white px-4 pt-1 text-xl font-bold text-ink placeholder:text-ink/45 focus-visible:outline-wine ${className}`}
+        className={`h-15 w-full border-4 border-ink bg-white px-4 pt-1 text-xl font-bold text-ink placeholder:text-ink/45 focus-visible:outline-azure ${className}`}
         {...props}
       />
     </div>

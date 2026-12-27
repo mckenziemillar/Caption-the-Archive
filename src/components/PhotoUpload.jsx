@@ -18,8 +18,8 @@ const WORDS = {
     wait: "Round 2 starts when everyone's photo is in.",
   },
   FINAL_PICK: {
-    ask: 'The dice picked you',
-    why: 'Choose the photo everyone will caption, so make it count.',
+    ask: 'You pick the final photo',
+    why: 'Everyone will caption it, so make it count.',
     done: 'This one?',
     wait: "Everyone gets this photo, and 5 votes each.",
   },
@@ -71,7 +71,7 @@ export default function PhotoUpload({ state, session, onConfirm }) {
       ) : (
         <Character index={state.character} mood={busy ? 'busy' : 'asleep'} className="mx-auto my-auto h-[32dvh] max-h-56" />
       )}
-      <div role="status" className="mt-5 min-h-7 font-bold drop-shadow-[0_2px_0_#0a0a0a]">
+      <div role="status" className="mt-5 min-h-7 font-bold drop-shadow-[0_2px_0_#0b1626]">
         {status === 'shrinking' && <p>Getting your photo ready…</p>}
         {typeof status === 'number' && (
           <>
@@ -87,12 +87,12 @@ export default function PhotoUpload({ state, session, onConfirm }) {
       <input id="photo" type="file" accept="image/*" onChange={pick} disabled={busy} className="sr-only" aria-label="Choose a photo" />
       <div className="mt-auto space-y-4">
         {onConfirm && ready && (
-          <Button tone="maroon" className="w-full" onClick={onConfirm}>Use this photo</Button>
+          <Button tone="ocean" className="w-full" onClick={onConfirm}>Use this photo</Button>
         )}
         <label
           htmlFor="photo"
           className={`cut pressable grid min-h-15 place-content-center pt-1 font-display text-xl text-white ${busy ? 'opacity-50' : ''} ${
-            ready ? '[--fill:var(--color-ink)] [--shade:transparent]' : '[--fill:var(--color-wine)]'
+            ready ? '[--fill:var(--color-ink)] [--shade:transparent]' : '[--fill:var(--color-azure)]'
           }`}
         >
           {ready ? 'Swap photo' : 'Choose a photo'}

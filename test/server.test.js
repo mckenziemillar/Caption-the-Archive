@@ -11,7 +11,7 @@ before(async () => {
   server = createGameServer({
     durations: {
       WRITING: 4000, VOTING: 1500, MATCHUP_REVEAL: 60, LEADERBOARD: 60,
-      UPLOAD: 4000, FINAL_ROLL: 60, FINAL_PICK: 3000, FINAL_WRITING: 3000, FINAL_VOTING: 3000, FINAL_REVEAL: 60,
+      UPLOAD: 4000, PHOTO_VOTING: 1500, PHOTO_REVEAL: 60, FINAL_ROLL: 60, FINAL_PICK: 3000, FINAL_WRITING: 3000, FINAL_VOTING: 3000, FINAL_REVEAL: 60,
     },
   });
   await new Promise((done) => server.http.listen(0, done));
@@ -177,6 +177,11 @@ test('20 players play all 3 rounds, with double taps and dropouts', async () => 
       seen.add('pick');
       upload(roomCode, players[i].playerId).then(() => socket.emitWithAck('final:photo'));
     }
+    if (state.phase === 'PHOTO_VOTING' && !state.photoVote.sent && !seen.has(`${i}photo`)) {
+      seen.add(`${i}photo`);
+      const [x, y] = state.photoVote.photos.filter((p) => !state.photoVote.mine.includes(p.id));
+      socket.emit('photo:vote', { matchupId: state.photoVote.id, votes: { [x.id]: 4, [y.id]: 1 }, send: true });
+    }
     if (state.phase === 'FINAL_VOTING' && !state.final.sent && !seen.has(`${i}final`)) {
       seen.add(`${i}final`);
       const [x, y] = state.final.captions.filter((c) => c.id !== state.final.mine);
@@ -203,7 +208,7 @@ test('20 players play all 3 rounds, with double taps and dropouts', async () => 
   assert.equal(doubleAccepted, 0);
   assert.equal(host.state.players.length, 20);
   assert.ok(host.state.gallery.length >= 38);
-  assert.ok(seen.has('pick') && seen.has('0final'));
+  assert.ok(seen.has('pick') && seen.has('0final') && seen.has('0photo'));
   assert.ok(host.state.players[0].score > 0);
   await until(() => phones[0].state.phase === 'GAME_OVER', 'phones to finish');
 });

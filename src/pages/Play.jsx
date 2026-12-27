@@ -6,9 +6,9 @@ import { Button, ErrorText, Print, Timer } from '../components/ui';
 import Character from '../components/Character';
 import JoinForm from '../components/JoinForm';
 import Logo from '../components/Logo';
-import FinalVote from '../components/FinalVote';
+import SpreadVote from '../components/SpreadVote';
 import PhotoUpload from '../components/PhotoUpload';
-import Snowscape from '../components/Snowscape';
+import Backdrop from '../components/Backdrop';
 
 const MAX_CAPTION = 120;
 
@@ -35,7 +35,7 @@ export default function Play() {
   if (!session) {
     return (
       <div className="scene min-h-dvh">
-        <Snowscape className="!fixed" flakes={18} />
+        <Backdrop className="!fixed" bubbles={20} />
         <main className="mx-auto grid min-h-dvh max-w-md content-center gap-5 px-5 py-6">
           <h1><Logo className="mx-auto w-full max-w-72" /></h1>
           <JoinForm key={roomCode} roomCode={roomCode} notice={notice} onJoined={setSession} />
@@ -50,16 +50,18 @@ export default function Play() {
 const SKY = {
   LOBBY: 'forest',
   UPLOAD: 'forest',
-  WRITING: 'maroon',
+  WRITING: 'ocean',
+  PHOTO_VOTING: 'forest',
+  PHOTO_REVEAL: 'forest',
   FINAL_ROLL: 'ink',
   FINAL_PICK: 'ink',
-  FINAL_WRITING: 'maroon',
+  FINAL_WRITING: 'ocean',
   FINAL_VOTING: 'forest',
   FINAL_REVEAL: 'forest',
-  GAME_OVER: 'maroon',
+  GAME_OVER: 'ocean',
 };
 
-const TIMED = ['UPLOAD', 'WRITING', 'VOTING', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING'];
+const TIMED = ['UPLOAD', 'WRITING', 'VOTING', 'PHOTO_VOTING', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING'];
 
 function Controller({ session, onEnded }) {
   const { roomCode, playerId } = session;
@@ -73,7 +75,7 @@ function Controller({ session, onEnded }) {
 
   return (
     <div className="scene flex min-h-dvh flex-col">
-      <Snowscape className="!fixed" flakes={18} sky={SKY[state.phase]} />
+      <Backdrop className="!fixed" bubbles={20} sky={SKY[state.phase]} />
       <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 bg-ink px-4">
         <Character index={state.character} className="h-11" />
         <span className="min-w-0 truncate pt-1 font-bold">{state.name}</span>
@@ -94,13 +96,21 @@ function Phase({ state, send, session }) {
   const { phase, prompt, matchup, picker, character } = state;
   if (phase === 'LOBBY' || phase === 'UPLOAD') return <PhotoUpload state={state} session={session} />;
   if (phase === 'FINAL_ROLL') {
-    return <Message character={character} mood="busy" title="Rolling the dice…">Watch the TV to see who picks the final photo.</Message>;
+    return <Message character={character} mood="busy" title="Rolling the dice…">It's a tie, so the dice decide who picks the final photo.</Message>;
   }
   if (phase === 'FINAL_PICK') {
     if (state.isPicker) return <PhotoUpload state={state} session={session} onConfirm={() => send('final:photo')} />;
-    return <Message character={picker.character} mood="busy" title="Final round">The dice picked {picker.name}, so they're choosing the photo. Everyone captions it.</Message>;
+    return <Message character={picker.character} mood="busy" title="Final round">{state.pickedBy === 'vote' ? `${picker.name}'s photo won the vote` : `The dice picked ${picker.name}`}, so they're choosing the photo. Everyone captions it.</Message>;
   }
-  if (phase === 'FINAL_VOTING') return <FinalVote key={state.final.captions.length} final={state.final} send={send} character={character} />;
+  if (phase === 'PHOTO_VOTING') {
+    const box = state.photoVote;
+    return <SpreadVote key={box.photos.length} box={box} items={box.photos} mine={box.mine} event="photo:vote" what="photo" send={send} character={character} />;
+  }
+  if (phase === 'PHOTO_REVEAL') return <PhotoResult photoVote={state.photoVote} character={character} name={state.name} />;
+  if (phase === 'FINAL_VOTING') {
+    const box = state.final;
+    return <SpreadVote key={box.captions.length} box={box} items={box.captions} mine={[box.mine]} event="final:vote" what="caption" send={send} character={character} />;
+  }
   if (phase === 'FINAL_REVEAL') return <FinalResult final={state.final} character={character} />;
   if (phase === 'WRITING' || phase === 'FINAL_WRITING') {
     if (prompt) return <WriteCaption key={prompt.matchupId} prompt={prompt} send={send} isFinal={phase === 'FINAL_WRITING'} />;
@@ -210,7 +220,7 @@ function Vote({ matchup, send }) {
           className={`cut pressable flex min-h-40 flex-1 flex-col justify-center gap-2 px-6 py-4 text-left text-white [--depth:0.5em] ${
             c.label === 'A'
               ? 'animate-from-left [--fill:var(--color-leaf)]'
-              : 'cut-3 animate-from-right [--fill:var(--color-wine)]'
+              : 'cut-3 animate-from-right [--fill:var(--color-azure)]'
           } ${choice && choice !== c.label ? 'opacity-30' : ''}`}
         >
           <span className="font-display text-3xl leading-none">{c.label}</span>
@@ -244,6 +254,25 @@ function Reveal({ matchup, character, name }) {
   return (
     <Message character={pick ? pick.character : character} mood={pick ? 'happy' : 'idle'} title={pick ? pick.author : 'Look at the TV'}>
       {pick ? `wrote the one you voted for.${credit}` : `See who wrote what.${credit}`}
+    </Message>
+  );
+}
+
+function PhotoResult({ photoVote, character, name }) {
+  const { photos, tie } = photoVote;
+  const [top] = photos;
+  const earned = photos.filter((x) => x.owner === name).reduce((sum, x) => sum + x.points, 0);
+  const tied = photos.filter((x) => x.votes === top.votes).map((x) => x.owner);
+  if (tied.includes(name)) {
+    return (
+      <Message character={character} mood="happy" title={tie ? 'Tied for first' : 'Your photo won'}>
+        {tie ? `+${earned.toLocaleString()}. The dice will decide who picks the final photo.` : `+${earned.toLocaleString()}. You pick the photo for the final round.`}
+      </Message>
+    );
+  }
+  return (
+    <Message character={top.character} mood="happy" title={tie ? "It's a tie" : `${top.owner}'s photo won`}>
+      {earned ? `Your photos got you +${earned.toLocaleString()}.` : 'Look at the TV.'}
     </Message>
   );
 }

@@ -437,7 +437,7 @@ function toFinalVote(count = 5) {
   return { ...setup, final, captionOf };
 }
 
-test('the dice pick a random player to choose the final photo, whatever the scores', () => {
+test('when nobody votes on photos, the dice pick anyone, whatever the scores', () => {
   const picked = new Set();
   for (let run = 0; run < 60; run++) {
     const { game, players } = started(5);
@@ -602,7 +602,7 @@ test('the final photo leads the gallery, followed by both rounds', () => {
 });
 
 test('the game survives being kicked down to nobody in any phase', () => {
-  for (const phase of ['WRITING', 'VOTING', 'LEADERBOARD', 'UPLOAD', 'FINAL_ROLL', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING', 'FINAL_REVEAL']) {
+  for (const phase of ['WRITING', 'VOTING', 'LEADERBOARD', 'UPLOAD', 'PHOTO_VOTING', 'PHOTO_REVEAL', 'FINAL_ROLL', 'FINAL_PICK', 'FINAL_WRITING', 'FINAL_VOTING', 'FINAL_REVEAL']) {
     const { game, players } = started(4);
     for (let i = 0; game.phase !== phase && i < 100; i++) {
       if (game.phase === 'WRITING' || game.phase === 'FINAL_WRITING') writeAll(game, players);
@@ -663,4 +663,88 @@ test('the gallery says who sent each photo', () => {
   writeAll(game, players);
   toPhase(game, 'GAME_OVER');
   for (const g of game.hostView().gallery) assert.equal(g.photo, `/photos/${g.owner}`);
+});
+
+// favorite photo vote, between rounds 2 and 3
+function toPhotoVote(count = 5) {
+  const setup = started(count);
+  const { game, players } = setup;
+  writeAll(game, players);
+  toPhase(game, 'UPLOAD');
+  players.forEach((p) => game.setPhoto(p.id, `/new/${p.name}`));
+  writeAll(game, players);
+  toPhase(game, 'PHOTO_VOTING');
+  const box = game.hostView().photoVote;
+  const photoOf = (url) => box.photos.find((x) => x.photo === url).id;
+  const give = (p, url, n, send = true) => game.castVotes(p.id, box.id, { [photoOf(url)]: n }, send);
+  return { ...setup, box, photoOf, give };
+}
+
+test('after round 2, everyone votes on every photo sent so far, without knowing whose it is', () => {
+  const { game, players, box, photoOf } = toPhotoVote();
+  assert.equal(box.photos.length, 10);
+  for (const x of box.photos) assert.deepEqual(Object.keys(x).sort(), ['id', 'number', 'photo']);
+  const mine = game.playerView(players[0].id).photoVote.mine.sort();
+  assert.deepEqual(mine, [photoOf('/photos/Player 0'), photoOf('/new/Player 0')].sort());
+  assert.equal(game.hostView().voting.total, 5);
+});
+
+test('5 photo votes each, stacked or spread, never on your own photo', () => {
+  const { game, players, box, photoOf, give } = toPhotoVote();
+  const [a] = players;
+  assert.throws(() => give(a, '/new/Player 0', 1), /own/);
+  assert.throws(() => give(a, '/new/Player 1', 6), /5 votes/);
+  game.castVotes(a.id, box.id, { [photoOf('/new/Player 1')]: 2, [photoOf('/photos/Player 2')]: 3 }, true);
+  assert.throws(() => give(a, '/new/Player 1', 1), /already/);
+  assert.equal(game.hostView().voting.cast, 1);
+});
+
+test('each photo vote is worth 100 points to whoever sent it, and the winner picks the final photo', () => {
+  const { game, players, give } = toPhotoVote();
+  const before = game.playerView(players[1].id).score;
+  for (const p of players) give(p, p === players[1] ? '/new/Player 0' : '/new/Player 1', 5);
+  assert.equal(game.phase, 'PHOTO_REVEAL');
+  const [top] = game.hostView().photoVote.photos;
+  assert.deepEqual([top.owner, top.votes, top.points], ['Player 1', 20, 2000]);
+  assert.equal(game.playerView(players[1].id).score, before + 2000);
+  mock.timers.tick(9_999);
+  assert.equal(game.phase, 'PHOTO_REVEAL');
+  mock.timers.tick(1);
+  assert.equal(game.phase, 'FINAL_PICK', 'no dice when there is a clear winner');
+  assert.equal(game.playerView(players[1].id).isPicker, true);
+  assert.equal(game.hostView().pickedBy, 'vote');
+});
+
+test('a tie for most votes goes to a dice roll between only the tied players', () => {
+  const { game, players, give } = toPhotoVote();
+  const [p0, p1, p2, p3, p4] = players;
+  give(p2, '/new/Player 0', 5);
+  give(p3, '/new/Player 0', 5);
+  give(p0, '/new/Player 1', 5);
+  give(p4, '/new/Player 1', 5);
+  give(p1, '/new/Player 2', 5);
+  assert.equal(game.hostView().photoVote.tie, true);
+  mock.timers.tick(10_000);
+  assert.equal(game.phase, 'FINAL_ROLL');
+  assert.deepEqual(game.hostView().rollPool.map((p) => p.name).sort(), ['Player 0', 'Player 1']);
+  assert.ok(['Player 0', 'Player 1'].includes(game.hostView().picker.name));
+  assert.equal(game.hostView().pickedBy, 'dice');
+});
+
+test('photo votes placed but not sent still count when time runs out', () => {
+  const { game, players, give } = toPhotoVote();
+  give(players[0], '/photos/Player 3', 3, false);
+  mock.timers.tick(90_000);
+  assert.equal(game.phase, 'PHOTO_REVEAL');
+  const top = game.hostView().photoVote.photos[0];
+  assert.deepEqual([top.owner, top.votes], ['Player 3', 3]);
+});
+
+test('kicking someone during the photo vote removes their photos and gives back votes on them', () => {
+  const { game, players, give } = toPhotoVote();
+  give(players[0], '/new/Player 1', 5);
+  game.kick(players[1].seat);
+  assert.equal(game.hostView().photoVote.photos.length, 8);
+  assert.deepEqual(game.playerView(players[0].id).photoVote.votes, {});
+  assert.equal(game.playerView(players[0].id).photoVote.sent, false);
 });

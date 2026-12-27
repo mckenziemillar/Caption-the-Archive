@@ -7,23 +7,25 @@ import { Badge, Note, Print, Timer } from '../components/ui';
 import Character, { MysterySack } from '../components/Character';
 import HostToolbar from '../components/HostToolbar';
 import Logo from '../components/Logo';
-import Snowscape from '../components/Snowscape';
+import Backdrop from '../components/Backdrop';
 import DiceRoll from '../components/DiceRoll';
 
-// screen, sky color, how far the snowy hills drop out of the way
+// screen, sky color, how far the hills drop out of the way
 const SCREENS = {
   LOBBY: [Lobby, 'forest', '0%'],
   UPLOAD: [NewPhotos, 'forest', '0%'],
-  WRITING: [Writing, 'maroon', '18%'],
+  WRITING: [Writing, 'ocean', '18%'],
   VOTING: [Matchup, 'split', '40%'],
   MATCHUP_REVEAL: [Matchup, 'split', '40%'],
   LEADERBOARD: [Leaderboard, 'ink', '75%'],
+  PHOTO_VOTING: [PhotoVoting, 'forest', '75%'],
+  PHOTO_REVEAL: [PhotoReveal, 'forest', '75%'],
   FINAL_ROLL: [DiceRoll, 'ink', '75%'],
   FINAL_PICK: [FinalPick, 'ink', '10%'],
-  FINAL_WRITING: [FinalWriting, 'maroon', '18%'],
+  FINAL_WRITING: [FinalWriting, 'ocean', '18%'],
   FINAL_VOTING: [FinalVoting, 'forest', '75%'],
   FINAL_REVEAL: [FinalReveal, 'forest', '75%'],
-  GAME_OVER: [GameOver, 'maroon', '0%'],
+  GAME_OVER: [GameOver, 'ocean', '0%'],
 };
 
 export default function Host() {
@@ -33,7 +35,7 @@ export default function Host() {
   if (ended) {
     return (
       <main className="stage scene grid min-h-dvh place-content-center justify-items-center gap-8 text-center">
-        <Snowscape sky="maroon" />
+        <Backdrop sky="ocean" />
         <Character index={17} mood="asleep" className="w-60" />
         <h1 className="shout text-4xl">Room {roomCode} is closed</h1>
         <Link to="/" className="cut pressable px-8 pb-3 pt-4 font-display text-2xl text-ink">Start a new game</Link>
@@ -46,8 +48,8 @@ export default function Host() {
   return (
     <div className="stage flex h-dvh flex-col">
       <main className="scene min-h-0 flex-1">
-        <Snowscape sky={sky} sink={sink} />
-        {sink === '75%' && <SnowBank className="-z-[1] h-9" />}
+        <Backdrop sky={sky} sink={sink} />
+        {sink === '75%' && <GrassBank className="-z-[1] h-9" />}
         <Screen state={state} />
       </main>
       <HostToolbar state={state} online={online} send={send} />
@@ -131,7 +133,7 @@ function NewPhotos({ state }) {
   );
 }
 
-// Players stand on snowy shelves, asleep until their photo arrives.
+// Players stand on grassy shelves, asleep until their photo arrives.
 function Shelves({ players }) {
   const [rows, size] = players.length <= 10 ? [2, 'h-56'] : players.length <= 15 ? [3, 'h-35'] : [4, 'h-24'];
   const seats = [...players].sort((a, b) => a.seat - b.seat);
@@ -152,7 +154,7 @@ function Shelves({ players }) {
                   )}
                 </div>
                 <div className="relative grid h-10 place-items-center bg-ink px-1 pt-1">
-                  <SnowEdge flip={(row + col) % 2} />
+                  <GrassEdge flip={(row + col) % 2} />
                   {p && (
                     <span className={`max-w-full truncate px-2 pt-0.5 font-bold leading-tight ${p.name.length > 12 ? 'text-sm' : 'text-base'} ${p.hasPhoto ? 'bg-white text-ink' : 'text-white'}`}>
                       {p.name}{!p.connected && ' (away)'}
@@ -168,20 +170,20 @@ function Shelves({ players }) {
   );
 }
 
-function SnowBank({ className }) {
+function GrassBank({ className }) {
   return (
     <svg viewBox="0 0 1600 90" preserveAspectRatio="none" className={`absolute inset-x-0 bottom-0 w-full ${className}`} aria-hidden="true">
-      <path d="M0 34Q120 8 260 30T560 22T860 34T1180 18T1600 30V90H0Z" fill="#fff" />
-      <path d="M0 64Q200 44 420 62T900 60T1600 58V90H0Z" fill="#d5e2dc" />
+      <path d="M0 34Q120 8 260 30T560 22T860 34T1180 18T1600 30V90H0Z" fill="#bfe8d2" />
+      <path d="M0 64Q200 44 420 62T900 60T1600 58V90H0Z" fill="#8fd6b0" />
     </svg>
   );
 }
 
-// A drift of snow along the top of a shelf.
-function SnowEdge({ flip }) {
+// A strip of grass along the top of a shelf.
+function GrassEdge({ flip }) {
   return (
     <svg viewBox="0 0 200 22" preserveAspectRatio="none" className={`absolute inset-x-0 -top-1 h-4 w-full ${flip ? '-scale-x-100' : ''}`} aria-hidden="true">
-      <path d="M0 4Q50 -3 100 3T200 4V11Q186 11 178 17T158 11T128 13T104 20T82 12T50 11T28 18T0 11Z" fill="#fff" />
+      <path d="M0 4Q50 -3 100 3T200 4V11Q186 11 178 17T158 11T128 13T104 20T82 12T50 11T28 18T0 11Z" fill="#8fd6b0" />
     </svg>
   );
 }
@@ -220,7 +222,7 @@ function FinalWriting({ state }) {
   );
 }
 
-// Everyone works behind a snowbank along the bottom. Finishing makes you jump up.
+// Everyone works behind a grassy bank along the bottom. Finishing makes you jump up.
 function Crowd({ players }) {
   const seats = [...players].sort((a, b) => a.seat - b.seat);
   return (
@@ -237,7 +239,7 @@ function Crowd({ players }) {
           </li>
         ))}
       </ul>
-      <SnowBank className="h-14" />
+      <GrassBank className="h-14" />
     </div>
   );
 }
@@ -288,7 +290,7 @@ function Side({ caption, other, enter }) {
             {caption.text}
           </blockquote>
           <svg viewBox="0 0 40 30" className="absolute left-16 top-[calc(100%-1px)] w-11" aria-hidden="true">
-            <path d="M0 6L34 6L10 36Z" fill="#0a0a0a" />
+            <path d="M0 6L34 6L10 36Z" fill="#0b1626" />
             <path d="M0 0L34 0L10 27Z" fill={lost ? '#b9b9b9' : '#fff'} />
           </svg>
           {caption.sweep && (
@@ -347,7 +349,7 @@ function Leaderboard({ state }) {
         <h1 className="shout text-4xl">{state.roundOver ? `After round ${state.round}` : 'Top 5 so far'}</h1>
         {state.roundOver && (
           <p className="cut px-6 pb-2 pt-4 text-xl font-bold text-ink [--depth:0px]">
-            {state.round === 1 ? 'Next: everyone sends a new photo' : 'Next: the dice pick who chooses the final photo'}
+            {state.round === 1 ? 'Next: everyone sends a new photo' : 'Next: vote for your favorite photo'}
           </p>
         )}
       </div>
@@ -359,7 +361,7 @@ function Leaderboard({ state }) {
             <span className="truncate pt-1">{p.name}</span>
             <span className="flex items-center gap-4">
               <span
-                className={`cut h-18 animate-from-left [--depth:0px] ${i % 2 ? 'cut-2 [--fill:var(--color-wine)]' : '[--fill:var(--color-leaf)]'}`}
+                className={`cut h-18 animate-from-left [--depth:0px] ${i % 2 ? 'cut-2 [--fill:var(--color-azure)]' : '[--fill:var(--color-leaf)]'}`}
                 style={{ width: `${(78 * p.score) / best}%`, animationDelay: `${(top.length - i) * 120}ms` }}
               />
               <span className="pt-1 font-display text-3xl leading-none tabular-nums">{p.score.toLocaleString()}</span>
@@ -373,6 +375,76 @@ function Leaderboard({ state }) {
 
 // ---- round 3: one photo for everybody, 5 votes each ----
 
+// ---- favorite photo vote ----
+
+function PhotoVoting({ state }) {
+  const { photoVote, voting } = state;
+  const count = photoVote.photos.length;
+  const columns = Math.min(8, Math.ceil(Math.sqrt(count * 1.9)));
+  const rows = Math.ceil(count / columns);
+  return (
+    <div className="mx-auto flex h-full max-w-[calc(var(--u)*100)] flex-col px-10 pb-8 pt-5">
+      <div className="flex items-center justify-between gap-6">
+        <div>
+          <h1 className="shout text-3xl">Vote for your favorite photo</h1>
+          <p className="mt-1 text-xl font-bold">5 votes each, but not for your own. The winner picks the final photo.</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-5">
+          <p className="text-xl font-bold">{voting.cast}/{voting.total} voted</p>
+          <Timer deadline={state.deadline} className="text-3xl" />
+        </div>
+      </div>
+      <ol
+        className="mt-5 grid min-h-0 flex-1 gap-4"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}
+      >
+        {photoVote.photos.map((x, i) => (
+          <li key={x.id} className={`cut relative min-h-0 animate-pop p-[calc(var(--u)*0.5)] [--depth:calc(var(--u)*0.35)] ${i % 2 ? 'cut-3' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+            <img src={x.photo} alt={`Photo ${x.number}`} className="size-full bg-ink object-cover" />
+            <span className="absolute left-0 top-0 bg-white px-[0.4em] pt-[0.2em] font-display text-xl leading-none text-ink">{x.number}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function PhotoReveal({ state }) {
+  const { photos, tie } = state.photoVote;
+  const [top, ...rest] = photos;
+  const tied = photos.filter((x) => x.votes === top.votes);
+  return (
+    <div className="mx-auto grid h-full max-w-[calc(var(--u)*100)] grid-cols-[48%_1fr] items-center gap-12 px-10 pb-10 pt-5">
+      <div className="min-w-0">
+        <h1 className="shout text-4xl">{tie ? `It's a ${tied.length}-way tie` : `${top.owner}'s photo wins`}</h1>
+        <p className="mt-2 text-xl font-bold">
+          {tie ? 'The dice will pick who chooses the final photo.' : `${top.owner} picks the photo for the final round.`}
+        </p>
+        <div className="relative mx-auto mt-6 w-fit animate-drop text-lg">
+          <Print src={top.photo} className="-rotate-1" imgClass="max-h-[calc(var(--u)*24)] max-w-[calc(var(--u)*42)]" />
+          <PhotoCredit owner={{ name: top.owner, character: top.character }} />
+        </div>
+        <Note className="mt-9 font-display text-2xl leading-none">{top.votes} {top.votes === 1 ? 'vote' : 'votes'}, +{top.points.toLocaleString()}</Note>
+      </div>
+      <ol className="grid min-w-0 content-center gap-2 text-lg">
+        {rest.slice(0, 7).map((x, i) => (
+          <li key={x.id} className="flex animate-from-right items-center gap-4 bg-ink px-3 py-2" style={{ animationDelay: `${i * 60}ms` }}>
+            <img src={x.photo} alt="" className="aspect-[4/3] w-[calc(var(--u)*8)] shrink-0 bg-ink object-cover" />
+            <Character index={x.character} className="h-[2.6em] shrink-0" />
+            <p className="min-w-0 flex-1 truncate pt-1 font-extrabold">{x.owner}</p>
+            <span className="shrink-0 pt-1 text-right font-display text-[1.3em] leading-none">
+              {x.votes} {x.votes === 1 ? 'vote' : 'votes'}<br /><span className="text-[0.75em]">+{x.points.toLocaleString()}</span>
+            </span>
+          </li>
+        ))}
+        {rest.length > 7 && <li className="px-3 pt-1 font-bold">and {rest.length - 7} more</li>}
+      </ol>
+    </div>
+  );
+}
+
+// ---- round 3 ----
+
 function FinalPick({ state }) {
   const { picker } = state;
   return (
@@ -381,7 +453,7 @@ function FinalPick({ state }) {
       <div className="min-w-0">
         <p className="shout text-3xl">Final round</p>
         <h1 className="shout mt-3 text-[calc(var(--u)*6)]">{picker.name} is picking the photo</h1>
-        <p className="mt-5 text-2xl font-bold leading-tight">The dice chose them. Everyone captions it, then you each get 5 votes to hand out.</p>
+        <p className="mt-5 text-2xl font-bold leading-tight">{state.pickedBy === 'vote' ? 'Their photo won the vote.' : 'The dice chose them.'} Everyone captions it, then you each get 5 votes to hand out.</p>
         <Timer deadline={state.deadline} light urgent={false} className="mt-7 w-fit -rotate-2 text-5xl" />
       </div>
     </div>
@@ -413,7 +485,7 @@ function FinalVoting({ state }) {
         <ol className={`grid min-w-0 flex-1 gap-x-4 gap-y-3 ${columns}`}>
           {final.captions.map((c, i) => (
             <li key={c.id} className={`cut ${i % 2 ? 'cut-3' : ''} flex animate-pop items-center gap-3 px-4 pb-2 pt-3 font-extrabold leading-[1.1] text-ink [--depth:calc(var(--u)*0.35)] ${size}`} style={{ animationDelay: `${i * 60}ms` }}>
-              <span className={`shrink-0 font-display text-[1.4em] leading-none ${i % 2 ? 'text-leaf' : 'text-wine'}`}>{c.number}</span>
+              <span className={`shrink-0 font-display text-[1.4em] leading-none ${i % 2 ? 'text-leaf' : 'text-azure'}`}>{c.number}</span>
               <span className="min-w-0 [overflow-wrap:anywhere]">{c.text}</span>
             </li>
           ))}
@@ -470,7 +542,7 @@ function GameOver({ state }) {
         <h1 className="shout pb-1 pt-6 text-4xl">{!first ? 'Game over' : second?.rank === 1 ? "It's a tie" : `${first.name} wins`}</h1>
         <div className="mt-auto grid w-full max-w-[calc(var(--u)*74)] grid-cols-3 items-end gap-3">
           <Podium player={second} height="h-34" size="w-48" mood="idle" delay="300ms" edge="cut-3 [--fill:var(--color-leaf)]" />
-          <Podium player={first} height="h-52" size="w-56" mood="happy" delay="900ms" edge="[--fill:var(--color-wine)]" />
+          <Podium player={first} height="h-52" size="w-56" mood="happy" delay="900ms" edge="[--fill:var(--color-azure)]" />
           <Podium player={third} height="h-24" size="w-44" mood="idle" delay="0ms" edge="cut-2 [--fill:var(--color-leaf)]" />
         </div>
       </section>
@@ -494,7 +566,7 @@ function GameOver({ state }) {
             <ul className="mt-6 grid grid-cols-4 items-start gap-x-7 gap-y-10">
               {gallery.map((g, i) => (
                 <li key={g.id} className={`${['-rotate-1', 'rotate-1', 'rotate-[0.4deg]'][i % 3]}`}>
-                  <figure className={`cut p-4 text-ink [--depth:calc(var(--u)*0.6)] ${i % 2 ? 'cut-2 [--shade:var(--color-wine)]' : '[--shade:var(--color-leaf)]'}`}>
+                  <figure className={`cut p-4 text-ink [--depth:calc(var(--u)*0.6)] ${i % 2 ? 'cut-2 [--shade:var(--color-azure)]' : '[--shade:var(--color-leaf)]'}`}>
                     <img src={g.photo} alt="" className="aspect-[4/3] w-full bg-ink object-contain" />
                     <figcaption className="px-1 pb-1 pt-4">
                       <p className="mb-2 text-sm font-bold">Photo from {g.owner}</p>
@@ -537,7 +609,7 @@ function Confetti() {
   const [dots] = useState(() => Array.from({ length: 70 }, (_, i) => ({
     left: `${Math.random() * 100}%`,
     width: `calc(var(--u) * ${0.7 + Math.random() * 0.9})`,
-    background: ['#fff', 'var(--color-leaf)', 'var(--color-ink)', 'var(--color-wine)'][i % 4],
+    background: ['#fff', 'var(--color-leaf)', 'var(--color-ink)', 'var(--color-azure)'][i % 4],
     animationDuration: `${2.5 + Math.random() * 2.5}s`,
     animationDelay: `${0.8 + Math.random() * 1.5}s`,
     '--sway': `${Math.random() * 120 - 60}px`,

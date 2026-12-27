@@ -48,7 +48,7 @@ export default function HostToolbar({ state, online, send }) {
           <div className="grid max-h-[60dvh] grid-cols-2 overflow-y-auto">
             {players.map((p) => (
               <button key={p.seat} type="button" onClick={() => kick(p)}
-                className="flex items-center gap-2 px-2 py-1 text-left font-bold hover:bg-wine">
+                className="flex items-center gap-2 px-2 py-1 text-left font-bold hover:bg-azure">
                 <Character index={p.character} mood="sad" className="w-9 shrink-0" />
                 <span className="truncate pt-1">{p.name}</span>
               </button>
